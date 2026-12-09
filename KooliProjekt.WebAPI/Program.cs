@@ -10,6 +10,7 @@ using KooliProjekt.Application.Infrastructure.Files;
 using FluentValidation;
 using KooliProjekt.Application.Behaviors;
 using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +34,8 @@ namespace KooliProjekt.WebAPI
             {
                 options.UseSqlServer(connectionString);
             });
+            builder.Services.AddScoped<IBookingRepository, BookingRepository>();
+            builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
             var filesRoot = builder.Configuration["FilesRoot"] ?? throw new InvalidOperationException("FilesRoot is required.");
             builder.Services.AddSingleton<IFileClient>(new LocalFileClient(Path.IsPathRooted(filesRoot) ? filesRoot : Path.Combine(builder.Environment.ContentRootPath, filesRoot)));

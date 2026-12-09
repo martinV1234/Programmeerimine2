@@ -14,6 +14,14 @@ public class PublicController : ApiControllerBase {
  [HttpPut("profile")] public async Task<IActionResult> UpdateProfile(UpdateMyProfileCommand command,CancellationToken ct) => Result(await mediator.Send(command,ct));
  [HttpGet("available-cars")] public async Task<IActionResult> AvailableCars([FromQuery] DateTime from,[FromQuery] DateTime until,CancellationToken ct) => Result(await mediator.Send(new AvailableCarsQuery(from,until),ct));
  [HttpGet("rentals")] public async Task<IActionResult> Rentals(CancellationToken ct) => Result(await mediator.Send(new MyRentalsQuery(),ct));
+ [HttpGet("rentals/{page:int}/{pageSize:int}")]
+ public async Task<IActionResult> PagedRentals(int page, int pageSize, CancellationToken ct)
+     => Result(await mediator.Send(new PagedMyRentalsQuery(page, pageSize), ct));
+
+ [HttpDelete("rentals/{id:int}")]
+ public async Task<IActionResult> CancelBooking(int id, CancellationToken ct)
+     => Result(await mediator.Send(new CancelMyBookingCommand(id), ct));
+
  [HttpGet("rentals/{id:int}")] public async Task<IActionResult> Rental(int id,CancellationToken ct) => Result(await mediator.Send(new MyRentalQuery(id),ct));
  [HttpPost("rentals")] public async Task<IActionResult> RentCar(RentCarCommand command,CancellationToken ct) => Result(await mediator.Send(command,ct));
  [HttpPost("rentals/{id:int}/finish")] public async Task<IActionResult> FinishRental(int id,FinishRentalInput input,CancellationToken ct) => Result(await mediator.Send(new FinishMyRentalCommand(id,input.FinishKm),ct));

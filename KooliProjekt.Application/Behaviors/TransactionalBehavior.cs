@@ -1,7 +1,6 @@
-﻿using System.Diagnostics;
-using System.Threading;
+﻿using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 
@@ -12,33 +11,20 @@ namespace KooliProjekt.Application.Behaviors
         where TRequest : ITransactional
         where TResponse : OperationResult, new()
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public TransactionalBehavior(ApplicationDbContext dbContext) 
+        public TransactionalBehavior(IUnitOfWork unitOfWork) 
         { 
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
         {
-            TResponse response = default;
-
-            try
+            await using var transaction = await _unitOfWork.BeginTransactionAsync(request.IsolationLevel, cancellationToken);
+            var response = await next(cancellationToken);
+            if (!response.HasErrors)
             {
-                Debug.WriteLine("Begin transaction");
-                await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-                response = await next();
-
-                Debug.WriteLine("Commit transaction");
-                await _dbContext.Database.CommitTransactionAsync(cancellationToken);
-            }
-            catch
-            {
-                Debug.WriteLine("Rollback transaction");
-                await _dbContext.Database.RollbackTransactionAsync(cancellationToken);
-
-                throw;
+                await transaction.CommitAsync(cancellationToken);
             }
 
             return response;
