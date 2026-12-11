@@ -10,9 +10,9 @@ namespace KooliProjekt.Application.Features.Bookings
 {
     public class DeleteBookingCommandHandler : IRequestHandler<DeleteBookingCommand, OperationResult>
     {
-        private readonly BookingRepository _repository;
+        private readonly IBookingRepository _repository;
 
-        public DeleteBookingCommandHandler(BookingRepository repository)
+        public DeleteBookingCommandHandler(IBookingRepository repository)
         {
             _repository = repository;
         }

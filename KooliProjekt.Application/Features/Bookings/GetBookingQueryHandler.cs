@@ -9,9 +9,9 @@ namespace KooliProjekt.Application.Features.Bookings
 {
     public class GetBookingQueryHandler : IRequestHandler<GetBookingQuery, OperationResult<BookingDto>>
     {
-        private readonly BookingRepository _repository;
+        private readonly IBookingRepository _repository;
 
-        public GetBookingQueryHandler(BookingRepository repository)
+        public GetBookingQueryHandler(IBookingRepository repository)
         {
             _repository = repository;
         }
