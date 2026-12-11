@@ -3,9 +3,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using KooliProjekt.Application.Behaviors;
 using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 using System.Linq;
 
@@ -13,11 +13,11 @@ namespace KooliProjekt.Application.Features.CarManufacturers
 {
     public class SaveCarManufacturerCommandHandler : IRequestHandler<SaveCarManufacturerCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveCarManufacturerCommandHandler(ApplicationDbContext dbContext)
+        public SaveCarManufacturerCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult> Handle(SaveCarManufacturerCommand request, CancellationToken cancellationToken)
@@ -26,18 +26,18 @@ namespace KooliProjekt.Application.Features.CarManufacturers
             var entity = new CarManufacturer();
             if (request.Id == 0)
             {
-                _dbContext.CarManufacturers.Add(entity);
+                _unitOfWork.CarManufacturers.Add(entity);
             }
             else
             {
-                entity = await _dbContext.CarManufacturers.SingleOrDefaultAsync(item => item.Id == request.Id, cancellationToken);
+                entity = await _unitOfWork.CarManufacturers.GetByIdAsync(request.Id, cancellationToken);
                 if (entity == null)
                 {
                     return result.AddPropertyError("Id", "Cannot find record with ID " + request.Id);
                 }
             }
             entity.Name = request.Name;
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
             return result;
         }
     }

@@ -3,9 +3,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using KooliProjekt.Application.Behaviors;
 using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 using System.Linq;
 
@@ -13,32 +13,32 @@ namespace KooliProjekt.Application.Features.Bookings
 {
     public class SaveBookingCommandHandler : IRequestHandler<SaveBookingCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveBookingCommandHandler(ApplicationDbContext dbContext)
+        public SaveBookingCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult> Handle(SaveBookingCommand request, CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            if (!await _dbContext.Cars.AnyAsync(item => item.Id == request.CarId, cancellationToken))
+            if (!await _unitOfWork.Cars.AnyAsync(item => item.Id == request.CarId, cancellationToken))
             {
                 return result.AddPropertyError("CarId", "Cannot find related record with ID " + request.CarId);
             }
-            if (!await _dbContext.Users.AnyAsync(item => item.Id == request.UserId, cancellationToken))
+            if (!await _unitOfWork.Users.AnyAsync(item => item.Id == request.UserId, cancellationToken))
             {
                 return result.AddPropertyError("UserId", "Cannot find related record with ID " + request.UserId);
             }
             var entity = new Booking();
             if (request.Id == 0)
             {
-                _dbContext.Bookings.Add(entity);
+                _unitOfWork.Bookings.Add(entity);
             }
             else
             {
-                entity = await _dbContext.Bookings.SingleOrDefaultAsync(item => item.Id == request.Id, cancellationToken);
+                entity = await _unitOfWork.Bookings.GetByIdAsync(request.Id, cancellationToken);
                 if (entity == null)
                 {
                     return result.AddPropertyError("Id", "Cannot find record with ID " + request.Id);
@@ -52,7 +52,7 @@ namespace KooliProjekt.Application.Features.Bookings
             entity.HourlyRate = request.HourlyRate;
             entity.CarId = request.CarId;
             entity.UserId = request.UserId;
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
             return result;
         }
     }

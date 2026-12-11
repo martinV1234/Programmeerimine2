@@ -1,30 +1,25 @@
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.InvoiceLines
 {
     public class GetInvoiceLineQueryHandler : IRequestHandler<GetInvoiceLineQuery, OperationResult<InvoiceLineDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly InvoiceLineRepository _repository;
 
-        public GetInvoiceLineQueryHandler(ApplicationDbContext dbContext)
+        public GetInvoiceLineQueryHandler(InvoiceLineRepository repository)
         {
-            _dbContext = dbContext;
+            _repository = repository;
         }
 
         public async Task<OperationResult<InvoiceLineDto>> Handle(GetInvoiceLineQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<InvoiceLineDto>();
-            response.Value = await _dbContext.InvoiceLines
-                .AsNoTracking()
-                .Where(item => item.Id == request.Id)
-                .Select(item => new InvoiceLineDto
+            response.Value = await _repository.GetByIdAsync(request.Id, item => new InvoiceLineDto
                 {
                     Id = item.Id,
                     LineItem = item.LineItem,
@@ -36,8 +31,7 @@ namespace KooliProjekt.Application.Features.InvoiceLines
                     RegistrationNo = item.Booking.Car.RegistrationNo,
                     Started = item.Booking.Started,
                     Finished = item.Booking.Finished
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+                }, cancellationToken);
 
             return response;
         }

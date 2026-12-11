@@ -1,39 +1,33 @@
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.CarModels
 {
     public class ListCarModelsQueryHandler : IRequestHandler<ListCarModelsQuery, OperationResult<PagedResult<CarModelListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly CarModelRepository _repository;
 
-        public ListCarModelsQueryHandler(ApplicationDbContext dbContext)
+        public ListCarModelsQueryHandler(CarModelRepository repository)
         {
-            _dbContext = dbContext;
+            _repository = repository;
         }
 
         public async Task<OperationResult<PagedResult<CarModelListItemDto>>> Handle(ListCarModelsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<CarModelListItemDto>>();
-            response.Value = await _dbContext.CarModels
-                .AsNoTracking()
-                .OrderBy(item => item.Id)
-                .Select(item => new CarModelListItemDto
+            response.Value = await _repository.ListAsync(request.Page, request.PageSize, item => new CarModelListItemDto
                 {
                     Id = item.Id,
                     Name = item.Name,
                     ManufacturerName = item.CarManufacturer.Name,
                     KmRate = item.KmRate,
                     HourlyRate = item.HourlyRate
-                })
-                .GetPagedAsync(request.Page, request.PageSize, cancellationToken);
+                }, cancellationToken);
 
             return response;
         }

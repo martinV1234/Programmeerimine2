@@ -1,30 +1,25 @@
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Cars
 {
     public class GetCarQueryHandler : IRequestHandler<GetCarQuery, OperationResult<CarDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly CarRepository _repository;
 
-        public GetCarQueryHandler(ApplicationDbContext dbContext)
+        public GetCarQueryHandler(CarRepository repository)
         {
-            _dbContext = dbContext;
+            _repository = repository;
         }
 
         public async Task<OperationResult<CarDto>> Handle(GetCarQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<CarDto>();
-            response.Value = await _dbContext.Cars
-                .AsNoTracking()
-                .Where(item => item.Id == request.Id)
-                .Select(item => new CarDto
+            response.Value = await _repository.GetByIdAsync(request.Id, item => new CarDto
                 {
                     Id = item.Id,
                     RegistrationNo = item.RegistrationNo,
@@ -33,8 +28,7 @@ namespace KooliProjekt.Application.Features.Cars
                     CarModelId = item.CarModelId,
                     KmRate = item.CarModel.KmRate,
                     HourlyRate = item.CarModel.HourlyRate
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+                }, cancellationToken);
 
             return response;
         }

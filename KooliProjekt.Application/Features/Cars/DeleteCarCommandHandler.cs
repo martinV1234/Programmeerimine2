@@ -2,28 +2,25 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using KooliProjekt.Application.Behaviors;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
-
-using System.Linq;
 
 namespace KooliProjekt.Application.Features.Cars
 {
     public class DeleteCarCommandHandler : IRequestHandler<DeleteCarCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly CarRepository _repository;
 
-        public DeleteCarCommandHandler(ApplicationDbContext dbContext)
+        public DeleteCarCommandHandler(CarRepository repository)
         {
-            _dbContext = dbContext;
+            _repository = repository;
         }
 
         public async Task<OperationResult> Handle(DeleteCarCommand request, CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            await _dbContext.Cars.Where(item => item.Id == request.Id).ExecuteDeleteAsync(cancellationToken);
+            await _repository.DeleteAsync(item => item.Id == request.Id, cancellationToken);
             return result;
         }
     }

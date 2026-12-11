@@ -1,13 +1,12 @@
 using System;
 using System.Linq;
 using FluentValidation;
-using Microsoft.EntityFrameworkCore;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 namespace KooliProjekt.Application.Features.Cars
 {
  public class ListCarsQueryValidator : AbstractValidator<ListCarsQuery>
  {
-  public ListCarsQueryValidator(ApplicationDbContext db)
+  public ListCarsQueryValidator(IUnitOfWork unitOfWork)
   {
    RuleFor(x => x.Page).GreaterThan(0);
    RuleFor(x => x.PageSize).InclusiveBetween(1, 100);

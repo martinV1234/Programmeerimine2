@@ -1,30 +1,25 @@
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Bookings
 {
     public class GetBookingQueryHandler : IRequestHandler<GetBookingQuery, OperationResult<BookingDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly BookingRepository _repository;
 
-        public GetBookingQueryHandler(ApplicationDbContext dbContext)
+        public GetBookingQueryHandler(BookingRepository repository)
         {
-            _dbContext = dbContext;
+            _repository = repository;
         }
 
         public async Task<OperationResult<BookingDto>> Handle(GetBookingQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<BookingDto>();
-            response.Value = await _dbContext.Bookings
-                .AsNoTracking()
-                .Where(item => item.Id == request.Id)
-                .Select(item => new BookingDto
+            response.Value = await _repository.GetByIdAsync(request.Id, item => new BookingDto
                 {
                     Id = item.Id,
                     Started = item.Started,
@@ -39,8 +34,7 @@ namespace KooliProjekt.Application.Features.Bookings
                     FinishKm = item.FinishKm,
                     KmRate = item.KmRate,
                     HourlyRate = item.HourlyRate
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+                }, cancellationToken);
 
             return response;
         }
