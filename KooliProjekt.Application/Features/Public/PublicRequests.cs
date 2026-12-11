@@ -22,9 +22,29 @@ public record InvoiceLineInfo(int Id,string LineItem,decimal Price,string Unit,d
 public record InvoiceInfo(int Id,DateTime InvoiceDate,DateTime DueDate,bool IsPaid,List<InvoiceLineInfo> Lines);
 public record MyProfileQuery : IRequest<OperationResult<ProfileDto>>;
 public record UpdateMyProfileCommand(string Name,string Phone,string Email) : IRequest<OperationResult>;
-public record AvailableCarsQuery(DateTime From,DateTime Until) : IRequest<OperationResult<List<CarInfo>>>;
-public record MyRentalsQuery : IRequest<OperationResult<List<RentalInfo>>>;
-public record PagedMyRentalsQuery(int Page, int PageSize) : IRequest<OperationResult<PagedResult<RentalInfo>>>;
+public record AvailableCarsQuery(DateTime From, DateTime Until) : IRequest<OperationResult<List<CarInfo>>>
+{
+    public string RegistrationNo { get; set; }
+    public int? ModelId { get; set; }
+    public decimal? MinHourlyRate { get; set; }
+    public decimal? MaxHourlyRate { get; set; }
+}
+
+public abstract class RentalFilters
+{
+    public int? CarId { get; set; }
+    public DateTime? StartedFrom { get; set; }
+    public DateTime? StartedTo { get; set; }
+    public bool? IsActive { get; set; }
+}
+
+public sealed class MyRentalsQuery : RentalFilters, IRequest<OperationResult<List<RentalInfo>>> { }
+
+public sealed class PagedMyRentalsQuery : RentalFilters, IRequest<OperationResult<PagedResult<RentalInfo>>>
+{
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 10;
+}
 public record MyRentalQuery(int Id) : IRequest<OperationResult<RentalInfo>>;
 public record RentCarCommand(int CarId, DateTime Until, decimal StartKm) : IRequest<OperationResult<int>>, ITransactional
 {
@@ -41,7 +61,13 @@ public record CancelMyBookingCommand(int Id) : IRequest<OperationResult>, ITrans
     IsolationLevel ITransactional.IsolationLevel => IsolationLevel.Serializable;
 }
 
-public record MyInvoicesQuery : IRequest<OperationResult<List<InvoiceInfo>>>;
+public sealed class MyInvoicesQuery : IRequest<OperationResult<List<InvoiceInfo>>>
+{
+    public DateTime? InvoiceFrom { get; set; }
+    public DateTime? InvoiceTo { get; set; }
+    public bool? IsPaid { get; set; }
+    public bool? HasLines { get; set; }
+}
 public record MyInvoiceQuery(int Id) : IRequest<OperationResult<InvoiceInfo>>;
 public record RegisterCommand(string Name,string Phone,string Email,string Password) : IRequest<OperationResult>;
 public class UpdateMyProfileValidator : AbstractValidator<UpdateMyProfileCommand> {
@@ -63,8 +89,43 @@ public class PublicHandler : IRequestHandler<MyProfileQuery,OperationResult<Prof
  }
 
  int UserId => user.UserId() ?? 0;
- IQueryable<RentalInfo> Rentals(int? id = null) => db.Bookings.AsNoTracking().Where(b=>b.UserId==UserId && (!id.HasValue || b.Id==id.Value)).OrderByDescending(b=>b.Started).ThenByDescending(b=>b.Id).Select(b=>new RentalInfo(b.Id,b.CarId,b.Car.RegistrationNo,b.Started,b.Finished,b.IsActive,b.StartKm,b.FinishKm,b.KmRate,b.HourlyRate));
- IQueryable<InvoiceInfo> Invoices(int? id = null) => db.Invoices.AsNoTracking().Where(i=>i.UserId==UserId && (!id.HasValue || i.Id==id.Value)).OrderByDescending(i=>i.InvoiceDate).Select(i=>new InvoiceInfo(i.Id,i.InvoiceDate,i.DueDate,i.IsPaid,i.InvoiceLines.Where(l=>l.Booking.UserId==UserId).Select(l=>new InvoiceLineInfo(l.Id,l.LineItem,l.Price,l.Unit,l.Quantity,l.Total)).ToList()));
+ IQueryable<RentalInfo> Rentals(int? id = null, RentalFilters filter = null)
+ {
+  var query = db.Bookings.AsNoTracking().Where(b => b.UserId == UserId && (!id.HasValue || b.Id == id));
+  if (filter != null)
+  {
+   if (filter.CarId is { } carId)
+    query = query.Where(b => b.CarId == carId);
+   if (filter.StartedFrom is { } startedFrom)
+    query = query.Where(b => b.Started >= startedFrom);
+   if (filter.StartedTo is { } startedTo)
+    query = query.Where(b => b.Started <= startedTo);
+   if (filter.IsActive is { } isActive)
+    query = query.Where(b => b.IsActive == isActive);
+  }
+  return query.OrderByDescending(b => b.Started).ThenByDescending(b => b.Id)
+   .Select(b => new RentalInfo(b.Id, b.CarId, b.Car.RegistrationNo, b.Started, b.Finished, b.IsActive, b.StartKm, b.FinishKm, b.KmRate, b.HourlyRate));
+ }
+
+ IQueryable<InvoiceInfo> Invoices(int? id = null, MyInvoicesQuery filter = null)
+ {
+  var userId = UserId;
+  var query = db.Invoices.AsNoTracking().Where(i => i.UserId == userId && (!id.HasValue || i.Id == id));
+  if (filter != null)
+  {
+   if (filter.InvoiceFrom is { } invoiceFrom)
+    query = query.Where(i => i.InvoiceDate >= invoiceFrom);
+   if (filter.InvoiceTo is { } invoiceTo)
+    query = query.Where(i => i.InvoiceDate <= invoiceTo);
+   if (filter.IsPaid is { } isPaid)
+    query = query.Where(i => i.IsPaid == isPaid);
+   if (filter.HasLines is { } hasLines)
+    query = query.Where(i => i.InvoiceLines.Any(l => l.Booking.UserId == userId) == hasLines);
+  }
+  return query.OrderByDescending(i => i.InvoiceDate)
+   .Select(i => new InvoiceInfo(i.Id, i.InvoiceDate, i.DueDate, i.IsPaid, i.InvoiceLines.Where(l => l.Booking.UserId == userId)
+    .Select(l => new InvoiceLineInfo(l.Id, l.LineItem, l.Price, l.Unit, l.Quantity, l.Total)).ToList()));
+ }
  public async Task<OperationResult<ProfileDto>> Handle(MyProfileQuery q,CancellationToken ct) => new(await db.Users.AsNoTracking().Where(u=>u.Id==UserId).Select(u=>new ProfileDto(u.Id,u.Name,u.Phone,u.Email)).FirstOrDefaultAsync(ct));
  public async Task<OperationResult> Handle(UpdateMyProfileCommand q,CancellationToken ct) {
   var r=new OperationResult(); var u=await db.Users.FirstOrDefaultAsync(x=>x.Id==UserId,ct); if(u==null)return r.AddError("Kasutajat ei leitud.");
@@ -77,11 +138,35 @@ public class PublicHandler : IRequestHandler<MyProfileQuery,OperationResult<Prof
  }
  public async Task<OperationResult<List<CarInfo>>> Handle(AvailableCarsQuery q,CancellationToken ct) {
   if(q.From==default || q.Until<=q.From || q.From<DateTime.UtcNow.AddMinutes(-1))return new OperationResult<List<CarInfo>>().AddError("Vali kehtiv tulevane rendiperiood (UTC).");
-  var cars=await db.Cars.AsNoTracking().Where(c=>!db.Bookings.Any(b=>b.CarId==c.Id && (b.IsActive || (b.Started<q.Until && b.Finished>q.From)))).OrderBy(c=>c.Id).Select(c=>new CarInfo(c.Id,c.RegistrationNo,c.CarModel.CarManufacturer.Name,c.CarModel.Name,c.CarModel.KmRate,c.CarModel.HourlyRate)).ToListAsync(ct);return new(cars);
+  if (q.ModelId <= 0 || q.MinHourlyRate > q.MaxHourlyRate)
+   return new(new List<CarInfo>());
+
+  var query = db.Cars.AsNoTracking().Where(c => !c.Bookings.Any(b => b.IsActive || (b.Started < q.Until && b.Finished > q.From)));
+  var registrationNo = q.RegistrationNo?.Trim();
+  if (!string.IsNullOrEmpty(registrationNo))
+   query = query.Where(c => c.RegistrationNo.Contains(registrationNo));
+  if (q.ModelId is { } modelId)
+   query = query.Where(c => c.CarModelId == modelId);
+  if (q.MinHourlyRate is { } minHourlyRate)
+   query = query.Where(c => c.CarModel.HourlyRate >= minHourlyRate);
+  if (q.MaxHourlyRate is { } maxHourlyRate)
+   query = query.Where(c => c.CarModel.HourlyRate <= maxHourlyRate);
+
+  var cars = await query.OrderBy(c => c.Id)
+   .Select(c => new CarInfo(c.Id, c.RegistrationNo, c.CarModel.CarManufacturer.Name, c.CarModel.Name, c.CarModel.KmRate, c.CarModel.HourlyRate))
+   .ToListAsync(ct);
+  return new(cars);
  }
- public async Task<OperationResult<List<RentalInfo>>> Handle(MyRentalsQuery q,CancellationToken ct)=>new(await Rentals().ToListAsync(ct));
+ public async Task<OperationResult<List<RentalInfo>>> Handle(MyRentalsQuery query, CancellationToken ct)
+  => new(await Rentals(filter: query).ToListAsync(ct));
+
  public async Task<OperationResult<PagedResult<RentalInfo>>> Handle(PagedMyRentalsQuery query, CancellationToken ct)
-  => new(await Rentals().GetPagedAsync(query.Page, query.PageSize, ct));
+ {
+  if (query.CarId <= 0 || query.StartedFrom > query.StartedTo)
+   return new(PagedResult<RentalInfo>.Empty(query.PageSize, query.Page));
+
+  return new(await Rentals(filter: query).GetPagedAsync(query.Page, query.PageSize, ct));
+ }
 
  public async Task<OperationResult> Handle(CancelMyBookingCommand command, CancellationToken ct)
  {
@@ -95,7 +180,8 @@ public class PublicHandler : IRequestHandler<MyProfileQuery,OperationResult<Prof
  }
 
  public async Task<OperationResult<RentalInfo>> Handle(MyRentalQuery q,CancellationToken ct)=>new(await Rentals(q.Id).FirstOrDefaultAsync(ct));
- public async Task<OperationResult<List<InvoiceInfo>>> Handle(MyInvoicesQuery q,CancellationToken ct)=>new(await Invoices().ToListAsync(ct));
+ public async Task<OperationResult<List<InvoiceInfo>>> Handle(MyInvoicesQuery query, CancellationToken ct)
+  => new(await Invoices(filter: query).ToListAsync(ct));
  public async Task<OperationResult<InvoiceInfo>> Handle(MyInvoiceQuery q,CancellationToken ct)=>new(await Invoices(q.Id).FirstOrDefaultAsync(ct));
  public async Task<OperationResult<int>> Handle(RentCarCommand q,CancellationToken ct) {
   var r=new OperationResult<int>();var now=DateTime.UtcNow;

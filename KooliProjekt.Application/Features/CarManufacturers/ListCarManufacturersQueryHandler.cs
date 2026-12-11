@@ -22,8 +22,20 @@ namespace KooliProjekt.Application.Features.CarManufacturers
         public async Task<OperationResult<PagedResult<CarManufacturerListItemDto>>> Handle(ListCarManufacturersQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<CarManufacturerListItemDto>>();
-            response.Value = await _dbContext.CarManufacturers
-                .AsNoTracking()
+            var query = _dbContext.CarManufacturers.AsNoTracking();
+
+            var name = request.Name?.Trim();
+            if (!string.IsNullOrEmpty(name))
+            {
+                query = query.Where(item => item.Name.Contains(name));
+            }
+
+            if (request.HasModels is { } hasModels)
+            {
+                query = query.Where(item => item.CarModels.Any() == hasModels);
+            }
+
+            response.Value = await query
                 .OrderBy(item => item.Id)
                 .Select(item => new CarManufacturerListItemDto
                 {

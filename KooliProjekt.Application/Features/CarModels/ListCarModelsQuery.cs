@@ -9,6 +9,12 @@ namespace KooliProjekt.Application.Features.CarModels
     {
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
+
+        public string Name { get; set; }
+        public int? ManufacturerId { get; set; }
+        public decimal? MinHourlyRate { get; set; }
+        public decimal? MaxHourlyRate { get; set; }
+        public bool? HasCars { get; set; }
     }
 }
 

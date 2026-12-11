@@ -10,5 +10,11 @@ namespace KooliProjekt.Application.Infrastructure.Paging
         {
             Results = new List<T>();
         }
+
+        public static PagedResult<T> Empty(int pageSize, int page = 1) => new()
+        {
+            CurrentPage = System.Math.Max(page, 1),
+            PageSize = pageSize <= 0 ? 10 : System.Math.Min(pageSize, 100)
+        };
     }
 }

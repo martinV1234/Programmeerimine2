@@ -22,8 +22,42 @@ namespace KooliProjekt.Application.Features.InvoiceLines
         public async Task<OperationResult<PagedResult<InvoiceLineListItemDto>>> Handle(ListInvoiceLinesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<InvoiceLineListItemDto>>();
-            response.Value = await _dbContext.InvoiceLines
-                .AsNoTracking()
+            if (request.BookingId <= 0 || request.MinTotal > request.MaxTotal)
+            {
+                response.Value = PagedResult<InvoiceLineListItemDto>.Empty(request.PageSize, request.Page);
+                return response;
+            }
+
+            var query = _dbContext.InvoiceLines.AsNoTracking();
+
+            if (request.BookingId is { } bookingId)
+            {
+                query = query.Where(item => item.BookingId == bookingId);
+            }
+
+            var lineItem = request.LineItem?.Trim();
+            if (!string.IsNullOrEmpty(lineItem))
+            {
+                query = query.Where(item => item.LineItem.Contains(lineItem));
+            }
+
+            var unit = request.Unit?.Trim();
+            if (!string.IsNullOrEmpty(unit))
+            {
+                query = query.Where(item => item.Unit == unit);
+            }
+
+            if (request.MinTotal is { } minTotal)
+            {
+                query = query.Where(item => item.Total >= minTotal);
+            }
+
+            if (request.MaxTotal is { } maxTotal)
+            {
+                query = query.Where(item => item.Total <= maxTotal);
+            }
+
+            response.Value = await query
                 .OrderBy(item => item.Id)
                 .Select(item => new InvoiceLineListItemDto
                 {

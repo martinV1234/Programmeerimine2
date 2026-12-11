@@ -22,8 +22,31 @@ namespace KooliProjekt.Application.Features.Cars
         public async Task<OperationResult<PagedResult<CarListItemDto>>> Handle(ListCarsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<CarListItemDto>>();
-            response.Value = await _dbContext.Cars
-                .AsNoTracking()
+            if (request.ModelId <= 0)
+            {
+                response.Value = PagedResult<CarListItemDto>.Empty(request.PageSize, request.Page);
+                return response;
+            }
+
+            var query = _dbContext.Cars.AsNoTracking();
+
+            var registrationNo = request.RegistrationNo?.Trim();
+            if (!string.IsNullOrEmpty(registrationNo))
+            {
+                query = query.Where(item => item.RegistrationNo.Contains(registrationNo));
+            }
+
+            if (request.ModelId is { } modelId)
+            {
+                query = query.Where(item => item.CarModelId == modelId);
+            }
+
+            if (request.HasBookings is { } hasBookings)
+            {
+                query = query.Where(item => item.Bookings.Any() == hasBookings);
+            }
+
+            response.Value = await query
                 .OrderBy(item => item.Id)
                 .Select(item => new CarListItemDto
                 {

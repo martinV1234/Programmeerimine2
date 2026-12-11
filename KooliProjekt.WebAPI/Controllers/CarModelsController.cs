@@ -35,10 +35,9 @@ namespace KooliProjekt.WebAPI.Controllers
 
         [HttpGet("list")]
         [ProducesResponseType(typeof(OperationResult<PagedResult<CarModelListItemDto>>), 200)]
-        public async Task<IActionResult> List([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        public async Task<IActionResult> List([FromQuery] ListCarModelsQuery query,
             CancellationToken cancellationToken = default)
         {
-            var query = new ListCarModelsQuery { Page = page, PageSize = pageSize };
             var result = await _mediator.Send(query, cancellationToken);
             return Result(result);
         }
@@ -46,10 +45,12 @@ namespace KooliProjekt.WebAPI.Controllers
         // Supports the teacher's route format as well as query-string pagination.
         [HttpGet("list/{page:int}/{pageSize:int}")]
         [ProducesResponseType(typeof(OperationResult<PagedResult<CarModelListItemDto>>), 200)]
-        public Task<IActionResult> ListPage(int page, int pageSize,
+        public Task<IActionResult> ListPage(int page, int pageSize, [FromQuery] ListCarModelsQuery query,
             CancellationToken cancellationToken = default)
         {
-            return List(page, pageSize, cancellationToken);
+            query.Page = page;
+            query.PageSize = pageSize;
+            return List(query, cancellationToken);
         }
 
         [HttpPost("save")]

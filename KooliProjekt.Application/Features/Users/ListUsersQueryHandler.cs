@@ -22,8 +22,26 @@ namespace KooliProjekt.Application.Features.Users
         public async Task<OperationResult<PagedResult<UserListItemDto>>> Handle(ListUsersQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<UserListItemDto>>();
-            response.Value = await _dbContext.Users
-                .AsNoTracking()
+            var query = _dbContext.Users.AsNoTracking();
+
+            var name = request.Name?.Trim();
+            if (!string.IsNullOrEmpty(name))
+            {
+                query = query.Where(item => item.Name.Contains(name));
+            }
+
+            var email = request.Email?.Trim();
+            if (!string.IsNullOrEmpty(email))
+            {
+                query = query.Where(item => item.Email.Contains(email));
+            }
+
+            if (request.IsAdmin is { } isAdmin)
+            {
+                query = query.Where(item => item.IsAdmin == isAdmin);
+            }
+
+            response.Value = await query
                 .OrderBy(item => item.Id)
                 .Select(item => new UserListItemDto
                 {

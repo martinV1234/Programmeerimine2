@@ -9,6 +9,12 @@ namespace KooliProjekt.Application.Features.InvoiceLines
     {
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
+
+        public int? BookingId { get; set; }
+        public string LineItem { get; set; }
+        public string Unit { get; set; }
+        public decimal? MinTotal { get; set; }
+        public decimal? MaxTotal { get; set; }
     }
 }
 

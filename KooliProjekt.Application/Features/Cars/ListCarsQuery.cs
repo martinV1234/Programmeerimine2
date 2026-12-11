@@ -9,6 +9,10 @@ namespace KooliProjekt.Application.Features.Cars
     {
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
+
+        public string RegistrationNo { get; set; }
+        public int? ModelId { get; set; }
+        public bool? HasBookings { get; set; }
     }
 }
 

@@ -22,8 +22,40 @@ namespace KooliProjekt.Application.Features.Invoices
         public async Task<OperationResult<PagedResult<InvoiceListItemDto>>> Handle(ListInvoicesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<InvoiceListItemDto>>();
-            response.Value = await _dbContext.Invoices
-                .AsNoTracking()
+            if (request.UserId <= 0 || request.InvoiceFrom > request.InvoiceTo)
+            {
+                response.Value = PagedResult<InvoiceListItemDto>.Empty(request.PageSize, request.Page);
+                return response;
+            }
+
+            var query = _dbContext.Invoices.AsNoTracking();
+
+            if (request.UserId is { } userId)
+            {
+                query = query.Where(item => item.UserId == userId);
+            }
+
+            if (request.InvoiceFrom is { } invoiceFrom)
+            {
+                query = query.Where(item => item.InvoiceDate >= invoiceFrom);
+            }
+
+            if (request.InvoiceTo is { } invoiceTo)
+            {
+                query = query.Where(item => item.InvoiceDate <= invoiceTo);
+            }
+
+            if (request.IsPaid is { } isPaid)
+            {
+                query = query.Where(item => item.IsPaid == isPaid);
+            }
+
+            if (request.HasLines is { } hasLines)
+            {
+                query = query.Where(item => item.InvoiceLines.Any() == hasLines);
+            }
+
+            response.Value = await query
                 .OrderBy(item => item.Id)
                 .Select(item => new InvoiceListItemDto
                 {

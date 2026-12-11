@@ -20,7 +20,17 @@ namespace KooliProjekt.Application.Features.Bookings
 
         public async Task<OperationResult<PagedResult<BookingListItemDto>>> Handle(ListBookingsQuery request, CancellationToken cancellationToken)
         {
-            var page = await _bookingRepository.ListAsync(request.Page, request.PageSize, cancellationToken);
+            if (request.CarId <= 0 || request.UserId <= 0 || request.StartedFrom > request.StartedTo)
+            {
+                return new(PagedResult<BookingListItemDto>.Empty(request.PageSize, request.Page));
+            }
+
+            var page = await _bookingRepository.ListAsync(request.Page, request.PageSize, item =>
+                (!request.CarId.HasValue || item.CarId == request.CarId) &&
+                (!request.UserId.HasValue || item.UserId == request.UserId) &&
+                (!request.StartedFrom.HasValue || item.Started >= request.StartedFrom) &&
+                (!request.StartedTo.HasValue || item.Started <= request.StartedTo) &&
+                (!request.IsActive.HasValue || item.IsActive == request.IsActive), cancellationToken);
             return new OperationResult<PagedResult<BookingListItemDto>>(new PagedResult<BookingListItemDto>
             {
                 CurrentPage = page.CurrentPage,
