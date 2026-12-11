@@ -9,7 +9,7 @@ public interface IUnitOfWork
 {
     UserRepository Users { get; }
     CarRepository Cars { get; }
-    BookingRepository Bookings { get; }
+    IBookingRepository Bookings { get; }
     InvoiceRepository Invoices { get; }
     InvoiceLineRepository InvoiceLines { get; }
     CarModelRepository CarModels { get; }

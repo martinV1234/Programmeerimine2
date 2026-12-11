@@ -14,7 +14,7 @@ public sealed class UnitOfWork : IUnitOfWork
         ApplicationDbContext dbContext,
         UserRepository users,
         CarRepository cars,
-        BookingRepository bookings,
+        IBookingRepository bookings,
         InvoiceRepository invoices,
         InvoiceLineRepository invoiceLines,
         CarModelRepository carModels,
@@ -32,7 +32,7 @@ public sealed class UnitOfWork : IUnitOfWork
 
     public UserRepository Users { get; }
     public CarRepository Cars { get; }
-    public BookingRepository Bookings { get; }
+    public IBookingRepository Bookings { get; }
     public InvoiceRepository Invoices { get; }
     public InvoiceLineRepository InvoiceLines { get; }
     public CarModelRepository CarModels { get; }

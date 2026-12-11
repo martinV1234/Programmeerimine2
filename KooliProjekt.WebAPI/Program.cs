@@ -36,7 +36,7 @@ namespace KooliProjekt.WebAPI
             });
             builder.Services.AddScoped<UserRepository>();
             builder.Services.AddScoped<CarRepository>();
-            builder.Services.AddScoped<BookingRepository>();
+            builder.Services.AddScoped<IBookingRepository, BookingRepository>();
             builder.Services.AddScoped<InvoiceRepository>();
             builder.Services.AddScoped<InvoiceLineRepository>();
             builder.Services.AddScoped<CarModelRepository>();

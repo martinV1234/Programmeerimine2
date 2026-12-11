@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentValidation;
 using KooliProjekt.Application.Authentication;
+using KooliProjekt.Application.Behaviors;
 using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure;
+using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -21,9 +24,22 @@ public record MyProfileQuery : IRequest<OperationResult<ProfileDto>>;
 public record UpdateMyProfileCommand(string Name,string Phone,string Email) : IRequest<OperationResult>;
 public record AvailableCarsQuery(DateTime From,DateTime Until) : IRequest<OperationResult<List<CarInfo>>>;
 public record MyRentalsQuery : IRequest<OperationResult<List<RentalInfo>>>;
+public record PagedMyRentalsQuery(int Page, int PageSize) : IRequest<OperationResult<PagedResult<RentalInfo>>>;
 public record MyRentalQuery(int Id) : IRequest<OperationResult<RentalInfo>>;
-public record RentCarCommand(int CarId,DateTime Until,decimal StartKm) : IRequest<OperationResult<int>>;
-public record FinishMyRentalCommand(int Id,decimal FinishKm) : IRequest<OperationResult>;
+public record RentCarCommand(int CarId, DateTime Until, decimal StartKm) : IRequest<OperationResult<int>>, ITransactional
+{
+    IsolationLevel ITransactional.IsolationLevel => IsolationLevel.Serializable;
+}
+
+public record FinishMyRentalCommand(int Id, decimal FinishKm) : IRequest<OperationResult>, ITransactional
+{
+    IsolationLevel ITransactional.IsolationLevel => IsolationLevel.Serializable;
+}
+
+public record CancelMyBookingCommand(int Id) : IRequest<OperationResult>, ITransactional
+{
+    IsolationLevel ITransactional.IsolationLevel => IsolationLevel.Serializable;
+}
 public record MyInvoicesQuery : IRequest<OperationResult<List<InvoiceInfo>>>;
 public record MyInvoiceQuery(int Id) : IRequest<OperationResult<InvoiceInfo>>;
 public record RegisterCommand(string Name,string Phone,string Email,string Password) : IRequest<OperationResult>;
@@ -33,11 +49,11 @@ public class UpdateMyProfileValidator : AbstractValidator<UpdateMyProfileCommand
 public class RegisterValidator : AbstractValidator<RegisterCommand> {
  public RegisterValidator() { RuleFor(x=>x.Name).NotEmpty().Length(2,25); RuleFor(x=>x.Phone).NotEmpty().Length(5,20); RuleFor(x=>x.Email).NotEmpty().EmailAddress().MaximumLength(254); RuleFor(x=>x.Password).NotEmpty().MinimumLength(8).MaximumLength(255); }
 }
-public class PublicHandler : IRequestHandler<MyProfileQuery,OperationResult<ProfileDto>>, IRequestHandler<UpdateMyProfileCommand,OperationResult>, IRequestHandler<AvailableCarsQuery,OperationResult<List<CarInfo>>>, IRequestHandler<MyRentalsQuery,OperationResult<List<RentalInfo>>>, IRequestHandler<MyRentalQuery,OperationResult<RentalInfo>>, IRequestHandler<RentCarCommand,OperationResult<int>>, IRequestHandler<FinishMyRentalCommand,OperationResult>, IRequestHandler<MyInvoicesQuery,OperationResult<List<InvoiceInfo>>>, IRequestHandler<MyInvoiceQuery,OperationResult<InvoiceInfo>>, IRequestHandler<RegisterCommand,OperationResult> {
+public class PublicHandler : IRequestHandler<MyProfileQuery,OperationResult<ProfileDto>>, IRequestHandler<UpdateMyProfileCommand,OperationResult>, IRequestHandler<AvailableCarsQuery,OperationResult<List<CarInfo>>>, IRequestHandler<MyRentalsQuery,OperationResult<List<RentalInfo>>>, IRequestHandler<PagedMyRentalsQuery,OperationResult<PagedResult<RentalInfo>>>, IRequestHandler<MyRentalQuery,OperationResult<RentalInfo>>, IRequestHandler<CancelMyBookingCommand,OperationResult>, IRequestHandler<RentCarCommand,OperationResult<int>>, IRequestHandler<FinishMyRentalCommand,OperationResult>, IRequestHandler<MyInvoicesQuery,OperationResult<List<InvoiceInfo>>>, IRequestHandler<MyInvoiceQuery,OperationResult<InvoiceInfo>>, IRequestHandler<RegisterCommand,OperationResult> {
  readonly IUnitOfWork unitOfWork; readonly IUserProvider user;
  public PublicHandler(IUnitOfWork unitOfWork,IUserProvider user) { this.unitOfWork=unitOfWork; this.user=user; }
  int UserId => user.UserId() ?? 0;
- IQueryable<RentalInfo> Rentals(int? id = null) => unitOfWork.Bookings.Query().AsNoTracking().Where(b=>b.UserId==UserId && (!id.HasValue || b.Id==id.Value)).OrderByDescending(b=>b.Started).Select(b=>new RentalInfo(b.Id,b.CarId,b.Car.RegistrationNo,b.Started,b.Finished,b.IsActive,b.StartKm,b.FinishKm,b.KmRate,b.HourlyRate));
+ IQueryable<RentalInfo> Rentals(int? id = null) => unitOfWork.Bookings.Query().AsNoTracking().Where(b=>b.UserId==UserId && (!id.HasValue || b.Id==id.Value)).OrderByDescending(b=>b.Started).ThenByDescending(b=>b.Id).Select(b=>new RentalInfo(b.Id,b.CarId,b.Car.RegistrationNo,b.Started,b.Finished,b.IsActive,b.StartKm,b.FinishKm,b.KmRate,b.HourlyRate));
  IQueryable<InvoiceInfo> Invoices(int? id = null) => unitOfWork.Invoices.Query().AsNoTracking().Where(i=>i.UserId==UserId && (!id.HasValue || i.Id==id.Value)).OrderByDescending(i=>i.InvoiceDate).Select(i=>new InvoiceInfo(i.Id,i.InvoiceDate,i.DueDate,i.IsPaid,i.InvoiceLines.Where(l=>l.Booking.UserId==UserId).Select(l=>new InvoiceLineInfo(l.Id,l.LineItem,l.Price,l.Unit,l.Quantity,l.Total)).ToList()));
  public async Task<OperationResult<ProfileDto>> Handle(MyProfileQuery q,CancellationToken ct) => new(await unitOfWork.Users.Query().AsNoTracking().Where(u=>u.Id==UserId).Select(u=>new ProfileDto(u.Id,u.Name,u.Phone,u.Email)).FirstOrDefaultAsync(ct));
  public async Task<OperationResult> Handle(UpdateMyProfileCommand q,CancellationToken ct) {
@@ -54,21 +70,32 @@ public class PublicHandler : IRequestHandler<MyProfileQuery,OperationResult<Prof
   var cars=await unitOfWork.Cars.Query().AsNoTracking().Where(c=>!c.Bookings.Any(b=>b.IsActive || (b.Started<q.Until && b.Finished>q.From))).OrderBy(c=>c.Id).Select(c=>new CarInfo(c.Id,c.RegistrationNo,c.CarModel.CarManufacturer.Name,c.CarModel.Name,c.CarModel.KmRate,c.CarModel.HourlyRate)).ToListAsync(ct);return new(cars);
  }
  public async Task<OperationResult<List<RentalInfo>>> Handle(MyRentalsQuery q,CancellationToken ct)=>new(await Rentals().ToListAsync(ct));
+ public async Task<OperationResult<PagedResult<RentalInfo>>> Handle(PagedMyRentalsQuery query, CancellationToken ct)
+  => new(await Rentals().GetPagedAsync(query.Page, query.PageSize, ct));
+
+ public async Task<OperationResult> Handle(CancelMyBookingCommand command, CancellationToken ct)
+ {
+  var result = new OperationResult();
+  var cancelled = await unitOfWork.Bookings.CancelUpcomingAsync(command.Id, UserId, DateTime.UtcNow, ct);
+  if (cancelled == 0)
+  {
+   result.AddError("Tühistatavat broneeringut ei leitud.");
+  }
+  return result;
+ }
  public async Task<OperationResult<RentalInfo>> Handle(MyRentalQuery q,CancellationToken ct)=>new(await Rentals(q.Id).FirstOrDefaultAsync(ct));
  public async Task<OperationResult<List<InvoiceInfo>>> Handle(MyInvoicesQuery q,CancellationToken ct)=>new(await Invoices().ToListAsync(ct));
  public async Task<OperationResult<InvoiceInfo>> Handle(MyInvoiceQuery q,CancellationToken ct)=>new(await Invoices(q.Id).FirstOrDefaultAsync(ct));
  public async Task<OperationResult<int>> Handle(RentCarCommand q,CancellationToken ct) {
   var r=new OperationResult<int>();var now=DateTime.UtcNow;
   if(q.Until<=now || q.StartKm<0 || q.StartKm>99999999.99m || decimal.Round(q.StartKm,2)!=q.StartKm)return r.AddError("Kontrolli lõppaega ja algset läbisõitu.");
-  await using var tx=await unitOfWork.BeginTransactionAsync(ct,System.Data.IsolationLevel.Serializable);
   if(!await unitOfWork.Users.AnyAsync(u=>u.Id==UserId,ct))return r.AddError("Kasutajat ei leitud.");
   var car=await unitOfWork.Cars.GetByIdAsync(q.CarId,ct);if(car==null)return r.AddError("Autot ei leitud.");
   if(await unitOfWork.Bookings.AnyAsync(b=>(b.IsActive || (b.Started<q.Until && b.Finished>now)) && (b.CarId==q.CarId || b.UserId==UserId),ct))return r.AddError("Auto või kasutaja on sel ajal juba rendiga seotud.");
-  var b=new Booking{CarId=car.Id,UserId=UserId,Started=now,Finished=q.Until,IsActive=true,StartKm=q.StartKm,FinishKm=q.StartKm,KmRate=car.CarModel.KmRate,HourlyRate=car.CarModel.HourlyRate};unitOfWork.Bookings.Add(b);await unitOfWork.SaveChangesAsync(ct);await tx.CommitAsync(ct);r.Value=b.Id;return r;
+  var b=new Booking{CarId=car.Id,UserId=UserId,Started=now,Finished=q.Until,IsActive=true,StartKm=q.StartKm,FinishKm=q.StartKm,KmRate=car.CarModel.KmRate,HourlyRate=car.CarModel.HourlyRate};unitOfWork.Bookings.Add(b);await unitOfWork.SaveChangesAsync(ct);r.Value=b.Id;return r;
  }
  public async Task<OperationResult> Handle(FinishMyRentalCommand q,CancellationToken ct) {
   var r=new OperationResult();
-  await using var tx=await unitOfWork.BeginTransactionAsync(ct,System.Data.IsolationLevel.Serializable);
   var b=await unitOfWork.Bookings.FirstOrDefaultAsync(x=>x.Id==q.Id && x.UserId==UserId,ct);
   if(b==null)return r.AddError("Renti ei leitud.");
   var now=DateTime.UtcNow;
@@ -87,6 +114,6 @@ public class PublicHandler : IRequestHandler<MyProfileQuery,OperationResult<Prof
   invoice.InvoiceLines.Add(new InvoiceLine { BookingId=b.Id,LineItem="Autorendi aeg",Unit="h",Price=b.HourlyRate,Quantity=hours,Total=timeTotal });
   if(distance>0)invoice.InvoiceLines.Add(new InvoiceLine { BookingId=b.Id,LineItem="Autorendi läbisõit",Unit="km",Price=b.KmRate,Quantity=distance,Total=distanceTotal });
   unitOfWork.Invoices.Add(invoice);
-  await unitOfWork.SaveChangesAsync(ct);await tx.CommitAsync(ct);return r;
+  await unitOfWork.SaveChangesAsync(ct);return r;
  }
 }

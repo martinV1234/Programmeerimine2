@@ -27,7 +27,7 @@ services.AddLogging();
 services.AddDbContext<ApplicationDbContext>(o => o.UseSqlServer(@"Server=(localdb)\mssqllocaldb;Database="+dbName+";Trusted_Connection=True;TrustServerCertificate=True"));
 services.AddScoped<UserRepository>();
 services.AddScoped<CarRepository>();
-services.AddScoped<BookingRepository>();
+services.AddScoped<IBookingRepository, BookingRepository>();
 services.AddScoped<InvoiceRepository>();
 services.AddScoped<InvoiceLineRepository>();
 services.AddScoped<CarModelRepository>();
