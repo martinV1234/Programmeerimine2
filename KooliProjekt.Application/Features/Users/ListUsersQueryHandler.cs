@@ -20,11 +20,12 @@ namespace KooliProjekt.Application.Features.Users
         public async Task<OperationResult<PagedResult<UserListItemDto>>> Handle(ListUsersQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<UserListItemDto>>();
-            response.Value = await _repository.ListAsync(request.Page, request.PageSize, item => new UserListItemDto
+            var page = await _repository.ListAsync(request.Page, request.PageSize, cancellationToken);
+            response.Value = page.Map(item => new UserListItemDto
                 {
                     Id = item.Id,
                     Name = item.Name
-                }, cancellationToken);
+                });
 
             return response;
         }

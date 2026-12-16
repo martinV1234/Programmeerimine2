@@ -37,7 +37,7 @@ namespace KooliProjekt.Application.Features.Authentication
             { response.AddError(InvalidCredentialsError); return response; }
             var user = await _unitOfWork
                 .Users
-                .FirstOrDefaultAsync(u => u.Email == request.UserName, cancellationToken);
+                .GetByEmailAsync(request.UserName, cancellationToken);
 
             if (user == null || !PasswordHelper.Verify(request.Password, user.Password))
             {

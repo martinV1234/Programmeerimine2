@@ -20,7 +20,8 @@ namespace KooliProjekt.Application.Features.InvoiceLines
         public async Task<OperationResult<PagedResult<InvoiceLineListItemDto>>> Handle(ListInvoiceLinesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<InvoiceLineListItemDto>>();
-            response.Value = await _repository.ListAsync(request.Page, request.PageSize, item => new InvoiceLineListItemDto
+            var page = await _repository.ListAsync(request.Page, request.PageSize, cancellationToken);
+            response.Value = page.Map(item => new InvoiceLineListItemDto
                 {
                     Id = item.Id,
                     LineItem = item.LineItem,
@@ -30,7 +31,7 @@ namespace KooliProjekt.Application.Features.InvoiceLines
                     Total = item.Total,
                     BookingId = item.BookingId,
                     RegistrationNo = item.Booking.Car.RegistrationNo
-                }, cancellationToken);
+                });
 
             return response;
         }

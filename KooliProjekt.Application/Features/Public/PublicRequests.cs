@@ -13,7 +13,6 @@ using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 namespace KooliProjekt.Application.Features.Public;
 public record ProfileDto(int Id,string Name,string Phone,string Email);
 public record CarInfo(int Id,string RegistrationNo,string Manufacturer,string Model,decimal KmRate,decimal HourlyRate);
@@ -53,25 +52,38 @@ public class PublicHandler : IRequestHandler<MyProfileQuery,OperationResult<Prof
  readonly IUnitOfWork unitOfWork; readonly IUserProvider user;
  public PublicHandler(IUnitOfWork unitOfWork,IUserProvider user) { this.unitOfWork=unitOfWork; this.user=user; }
  int UserId => user.UserId() ?? 0;
- IQueryable<RentalInfo> Rentals(int? id = null) => unitOfWork.Bookings.Query().AsNoTracking().Where(b=>b.UserId==UserId && (!id.HasValue || b.Id==id.Value)).OrderByDescending(b=>b.Started).ThenByDescending(b=>b.Id).Select(b=>new RentalInfo(b.Id,b.CarId,b.Car.RegistrationNo,b.Started,b.Finished,b.IsActive,b.StartKm,b.FinishKm,b.KmRate,b.HourlyRate));
- IQueryable<InvoiceInfo> Invoices(int? id = null) => unitOfWork.Invoices.Query().AsNoTracking().Where(i=>i.UserId==UserId && (!id.HasValue || i.Id==id.Value)).OrderByDescending(i=>i.InvoiceDate).Select(i=>new InvoiceInfo(i.Id,i.InvoiceDate,i.DueDate,i.IsPaid,i.InvoiceLines.Where(l=>l.Booking.UserId==UserId).Select(l=>new InvoiceLineInfo(l.Id,l.LineItem,l.Price,l.Unit,l.Quantity,l.Total)).ToList()));
- public async Task<OperationResult<ProfileDto>> Handle(MyProfileQuery q,CancellationToken ct) => new(await unitOfWork.Users.Query().AsNoTracking().Where(u=>u.Id==UserId).Select(u=>new ProfileDto(u.Id,u.Name,u.Phone,u.Email)).FirstOrDefaultAsync(ct));
+ static RentalInfo ToRental(Booking b) => b == null ? null :
+     new RentalInfo(b.Id, b.CarId, b.Car.RegistrationNo, b.Started, b.Finished, b.IsActive,
+         b.StartKm, b.FinishKm, b.KmRate, b.HourlyRate);
+
+ static InvoiceInfo ToInvoice(Invoice i) => i == null ? null :
+     new InvoiceInfo(i.Id, i.InvoiceDate, i.DueDate, i.IsPaid, i.InvoiceLines
+         .Select(l => new InvoiceLineInfo(l.Id, l.LineItem, l.Price, l.Unit, l.Quantity, l.Total)).ToList());
+
+ public async Task<OperationResult<ProfileDto>> Handle(MyProfileQuery q, CancellationToken ct)
+ {
+     var u = await unitOfWork.Users.GetByIdAsync(UserId, ct);
+     return new OperationResult<ProfileDto>(u == null ? null : new ProfileDto(u.Id, u.Name, u.Phone, u.Email));
+ }
+
  public async Task<OperationResult> Handle(UpdateMyProfileCommand q,CancellationToken ct) {
-  var r=new OperationResult(); var u=await unitOfWork.Users.FirstOrDefaultAsync(x=>x.Id==UserId,ct); if(u==null)return r.AddError("Kasutajat ei leitud.");
-  var email=q.Email.Trim(); if(await unitOfWork.Users.AnyAsync(x=>x.Id!=UserId && x.Email==email,ct))return r.AddError("E-posti aadress on juba kasutusel.");
+  var r=new OperationResult(); var u=await unitOfWork.Users.GetByIdAsync(UserId,ct); if(u==null)return r.AddError("Kasutajat ei leitud.");
+  var email=q.Email.Trim(); if(!await unitOfWork.Users.IsEmailAvailableAsync(email, UserId, ct))return r.AddError("E-posti aadress on juba kasutusel.");
   u.Name=q.Name.Trim();u.Phone=q.Phone.Trim();u.Email=email;await unitOfWork.SaveChangesAsync(ct);return r;
  }
  public async Task<OperationResult> Handle(RegisterCommand q,CancellationToken ct) {
-  var r=new OperationResult();var email=q.Email.Trim();if(await unitOfWork.Users.AnyAsync(x=>x.Email==email,ct))return r.AddError("E-posti aadress on juba kasutusel.");
+  var r=new OperationResult();var email=q.Email.Trim();if(!await unitOfWork.Users.IsEmailAvailableAsync(email, 0, ct))return r.AddError("E-posti aadress on juba kasutusel.");
   unitOfWork.Users.Add(new User{Name=q.Name.Trim(),Phone=q.Phone.Trim(),Email=email,Password=PasswordHelper.Hash(q.Password),IsAdmin=false});await unitOfWork.SaveChangesAsync(ct);return r;
  }
  public async Task<OperationResult<List<CarInfo>>> Handle(AvailableCarsQuery q,CancellationToken ct) {
   if(q.From==default || q.Until<=q.From || q.From<DateTime.UtcNow.AddMinutes(-1))return new OperationResult<List<CarInfo>>().AddError("Vali kehtiv tulevane rendiperiood (UTC).");
-  var cars=await unitOfWork.Cars.Query().AsNoTracking().Where(c=>!c.Bookings.Any(b=>b.IsActive || (b.Started<q.Until && b.Finished>q.From))).OrderBy(c=>c.Id).Select(c=>new CarInfo(c.Id,c.RegistrationNo,c.CarModel.CarManufacturer.Name,c.CarModel.Name,c.CarModel.KmRate,c.CarModel.HourlyRate)).ToListAsync(ct);return new(cars);
+  var cars = await unitOfWork.Cars.ListAvailableAsync(q.From, q.Until, ct);
+  return new(cars.Select(c => new CarInfo(c.Id, c.RegistrationNo, c.CarModel.CarManufacturer.Name,
+      c.CarModel.Name, c.CarModel.KmRate, c.CarModel.HourlyRate)).ToList());
  }
- public async Task<OperationResult<List<RentalInfo>>> Handle(MyRentalsQuery q,CancellationToken ct)=>new(await Rentals().ToListAsync(ct));
+ public async Task<OperationResult<List<RentalInfo>>> Handle(MyRentalsQuery q,CancellationToken ct)=>new((await unitOfWork.Bookings.ListForUserAsync(UserId, ct)).Select(ToRental).ToList());
  public async Task<OperationResult<PagedResult<RentalInfo>>> Handle(PagedMyRentalsQuery query, CancellationToken ct)
-  => new(await Rentals().GetPagedAsync(query.Page, query.PageSize, ct));
+  => new((await unitOfWork.Bookings.ListForUserAsync(UserId, query.Page, query.PageSize, ct)).Map(ToRental));
 
  public async Task<OperationResult> Handle(CancelMyBookingCommand command, CancellationToken ct)
  {
@@ -83,20 +95,20 @@ public class PublicHandler : IRequestHandler<MyProfileQuery,OperationResult<Prof
   }
   return result;
  }
- public async Task<OperationResult<RentalInfo>> Handle(MyRentalQuery q,CancellationToken ct)=>new(await Rentals(q.Id).FirstOrDefaultAsync(ct));
- public async Task<OperationResult<List<InvoiceInfo>>> Handle(MyInvoicesQuery q,CancellationToken ct)=>new(await Invoices().ToListAsync(ct));
- public async Task<OperationResult<InvoiceInfo>> Handle(MyInvoiceQuery q,CancellationToken ct)=>new(await Invoices(q.Id).FirstOrDefaultAsync(ct));
+ public async Task<OperationResult<RentalInfo>> Handle(MyRentalQuery q,CancellationToken ct)=>new(ToRental(await unitOfWork.Bookings.GetForUserAsync(UserId, q.Id, ct)));
+ public async Task<OperationResult<List<InvoiceInfo>>> Handle(MyInvoicesQuery q,CancellationToken ct)=>new((await unitOfWork.Invoices.ListForUserAsync(UserId, ct)).Select(ToInvoice).ToList());
+ public async Task<OperationResult<InvoiceInfo>> Handle(MyInvoiceQuery q,CancellationToken ct)=>new(ToInvoice(await unitOfWork.Invoices.GetForUserAsync(UserId, q.Id, ct)));
  public async Task<OperationResult<int>> Handle(RentCarCommand q,CancellationToken ct) {
   var r=new OperationResult<int>();var now=DateTime.UtcNow;
   if(q.Until<=now || q.StartKm<0 || q.StartKm>99999999.99m || decimal.Round(q.StartKm,2)!=q.StartKm)return r.AddError("Kontrolli lõppaega ja algset läbisõitu.");
-  if(!await unitOfWork.Users.AnyAsync(u=>u.Id==UserId,ct))return r.AddError("Kasutajat ei leitud.");
+  if(!await unitOfWork.Users.ExistsAsync(UserId, ct))return r.AddError("Kasutajat ei leitud.");
   var car=await unitOfWork.Cars.GetByIdAsync(q.CarId,ct);if(car==null)return r.AddError("Autot ei leitud.");
-  if(await unitOfWork.Bookings.AnyAsync(b=>(b.IsActive || (b.Started<q.Until && b.Finished>now)) && (b.CarId==q.CarId || b.UserId==UserId),ct))return r.AddError("Auto või kasutaja on sel ajal juba rendiga seotud.");
+  if(await unitOfWork.Bookings.HasConflictAsync(q.CarId, UserId, now, q.Until, ct))return r.AddError("Auto või kasutaja on sel ajal juba rendiga seotud.");
   var b=new Booking{CarId=car.Id,UserId=UserId,Started=now,Finished=q.Until,IsActive=true,StartKm=q.StartKm,FinishKm=q.StartKm,KmRate=car.CarModel.KmRate,HourlyRate=car.CarModel.HourlyRate};unitOfWork.Bookings.Add(b);await unitOfWork.SaveChangesAsync(ct);r.Value=b.Id;return r;
  }
  public async Task<OperationResult> Handle(FinishMyRentalCommand q,CancellationToken ct) {
   var r=new OperationResult();
-  var b=await unitOfWork.Bookings.FirstOrDefaultAsync(x=>x.Id==q.Id && x.UserId==UserId,ct);
+  var b=await unitOfWork.Bookings.GetForUserAsync(UserId, q.Id, ct);
   if(b==null)return r.AddError("Renti ei leitud.");
   var now=DateTime.UtcNow;
   if(!b.IsActive || b.Started>now)return r.AddError("See rent ei ole käimas.");

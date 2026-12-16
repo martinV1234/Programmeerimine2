@@ -20,14 +20,15 @@ namespace KooliProjekt.Application.Features.Invoices
         public async Task<OperationResult<PagedResult<InvoiceListItemDto>>> Handle(ListInvoicesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<InvoiceListItemDto>>();
-            response.Value = await _repository.ListAsync(request.Page, request.PageSize, item => new InvoiceListItemDto
+            var page = await _repository.ListAsync(request.Page, request.PageSize, cancellationToken);
+            response.Value = page.Map(item => new InvoiceListItemDto
                 {
                     Id = item.Id,
                     InvoiceDate = item.InvoiceDate,
                     DueDate = item.DueDate,
                     IsPaid = item.IsPaid,
                     UserName = item.User.Name
-                }, cancellationToken);
+                });
 
             return response;
         }

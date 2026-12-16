@@ -23,11 +23,11 @@ namespace KooliProjekt.Application.Features.Bookings
         public async Task<OperationResult> Handle(SaveBookingCommand request, CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            if (!await _unitOfWork.Cars.AnyAsync(item => item.Id == request.CarId, cancellationToken))
+            if (!await _unitOfWork.Cars.ExistsAsync(request.CarId, cancellationToken))
             {
                 return result.AddPropertyError("CarId", "Cannot find related record with ID " + request.CarId);
             }
-            if (!await _unitOfWork.Users.AnyAsync(item => item.Id == request.UserId, cancellationToken))
+            if (!await _unitOfWork.Users.ExistsAsync(request.UserId, cancellationToken))
             {
                 return result.AddPropertyError("UserId", "Cannot find related record with ID " + request.UserId);
             }

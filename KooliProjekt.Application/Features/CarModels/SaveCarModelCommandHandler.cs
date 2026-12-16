@@ -23,7 +23,7 @@ namespace KooliProjekt.Application.Features.CarModels
         public async Task<OperationResult> Handle(SaveCarModelCommand request, CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            if (!await _unitOfWork.CarManufacturers.AnyAsync(item => item.Id == request.CarManufacturerId, cancellationToken))
+            if (!await _unitOfWork.CarManufacturers.ExistsAsync(request.CarManufacturerId, cancellationToken))
             {
                 return result.AddPropertyError("CarManufacturerId", "Cannot find related record with ID " + request.CarManufacturerId);
             }

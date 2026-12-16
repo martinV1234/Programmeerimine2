@@ -8,8 +8,8 @@ namespace KooliProjekt.Application.Features.Bookings
  {
   public DeleteBookingCommandValidator(IUnitOfWork unitOfWork)
   {
-   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.Bookings.AnyAsync(e => e.Id == id, ct)).WithMessage("Record does not exist.");
-   RuleFor(x => x.Id).MustAsync((id, ct) => unitOfWork.InvoiceLines.AllAsync(e => e.BookingId != id, ct)).WithMessage("Cannot delete a record with related InvoiceLines.");
+   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.Bookings.ExistsAsync(id, ct)).WithMessage("Record does not exist.");
+   RuleFor(x => x.Id).MustAsync((id, ct) => unitOfWork.InvoiceLines.HasNoBookingAsync(id, ct)).WithMessage("Cannot delete a record with related InvoiceLines.");
   }
  }
 }

@@ -20,7 +20,8 @@ namespace KooliProjekt.Application.Features.Bookings
         public async Task<OperationResult<PagedResult<BookingListItemDto>>> Handle(ListBookingsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<BookingListItemDto>>();
-            response.Value = await _repository.ListAsync(request.Page, request.PageSize, item => new BookingListItemDto
+            var page = await _repository.ListAsync(request.Page, request.PageSize, cancellationToken);
+            response.Value = page.Map(item => new BookingListItemDto
                 {
                     Id = item.Id,
                     Started = item.Started,
@@ -29,7 +30,7 @@ namespace KooliProjekt.Application.Features.Bookings
                     ManufacturerName = item.Car.CarModel.CarManufacturer.Name,
                     ModelName = item.Car.CarModel.Name,
                     UserName = item.User.Name
-                }, cancellationToken);
+                });
 
             return response;
         }

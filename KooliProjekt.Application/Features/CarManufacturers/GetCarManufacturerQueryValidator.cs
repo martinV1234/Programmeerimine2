@@ -8,7 +8,7 @@ namespace KooliProjekt.Application.Features.CarManufacturers
  {
   public GetCarManufacturerQueryValidator(IUnitOfWork unitOfWork)
   {
-   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.CarManufacturers.AnyAsync(e => e.Id == id, ct)).WithMessage("Record does not exist.");
+   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.CarManufacturers.ExistsAsync(id, ct)).WithMessage("Record does not exist.");
   }
  }
 }

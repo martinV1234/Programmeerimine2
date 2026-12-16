@@ -19,7 +19,8 @@ namespace KooliProjekt.Application.Features.InvoiceLines
         public async Task<OperationResult<InvoiceLineDto>> Handle(GetInvoiceLineQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<InvoiceLineDto>();
-            response.Value = await _repository.GetByIdAsync(request.Id, item => new InvoiceLineDto
+            var item = await _repository.GetByIdAsync(request.Id, cancellationToken);
+            response.Value = item == null ? null : new InvoiceLineDto
                 {
                     Id = item.Id,
                     LineItem = item.LineItem,
@@ -31,7 +32,7 @@ namespace KooliProjekt.Application.Features.InvoiceLines
                     RegistrationNo = item.Booking.Car.RegistrationNo,
                     Started = item.Booking.Started,
                     Finished = item.Booking.Finished
-                }, cancellationToken);
+                };
 
             return response;
         }

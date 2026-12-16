@@ -8,8 +8,8 @@ namespace KooliProjekt.Application.Features.CarModels
  {
   public DeleteCarModelCommandValidator(IUnitOfWork unitOfWork)
   {
-   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.CarModels.AnyAsync(e => e.Id == id, ct)).WithMessage("Record does not exist.");
-   RuleFor(x => x.Id).MustAsync((id, ct) => unitOfWork.Cars.AllAsync(e => e.CarModelId != id, ct)).WithMessage("Cannot delete a record with related Cars.");
+   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.CarModels.ExistsAsync(id, ct)).WithMessage("Record does not exist.");
+   RuleFor(x => x.Id).MustAsync((id, ct) => unitOfWork.Cars.HasNoCarModelAsync(id, ct)).WithMessage("Cannot delete a record with related Cars.");
   }
  }
 }

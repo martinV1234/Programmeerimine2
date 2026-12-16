@@ -1,52 +1,29 @@
-using System;
-using System.Linq;
-using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using KooliProjekt.Application.Infrastructure.Paging;
+using System.Linq;
 using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Data.Repositories;
 
-public abstract class BaseRepository<TEntity> : IBaseRepository<TEntity> where TEntity : class
+public abstract class BaseRepository<TEntity>(ApplicationDbContext context) : IBaseRepository<TEntity> where TEntity : class
 {
-    private readonly DbSet<TEntity> _entities;
+    protected DbSet<TEntity> Entities => context.Set<TEntity>();
 
-    protected BaseRepository(ApplicationDbContext dbContext)
-    {
-        _entities = dbContext.Set<TEntity>();
-    }
+    public Task<bool> ExistsAsync(int id, CancellationToken ct)
+        => Entities.AnyAsync(e => EF.Property<int>(e, "Id") == id, ct);
 
-    public IQueryable<TEntity> Query() => _entities;
+    public virtual Task<TEntity> GetByIdAsync(int id, CancellationToken ct)
+        => Entities.FindAsync(new object[] { id }, ct).AsTask();
 
-    public Task<bool> AnyAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken)
-        => _entities.AnyAsync(predicate, cancellationToken);
+    public virtual Task<PagedResult<TEntity>> ListAsync(int page, int pageSize, CancellationToken ct)
+        => PageAsync(Entities, page, pageSize, ct);
 
-    public Task<bool> AllAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken)
-        => _entities.AllAsync(predicate, cancellationToken);
+    protected static Task<PagedResult<TEntity>> PageAsync(IQueryable<TEntity> source, int page, int pageSize, CancellationToken ct)
+        => source.AsNoTracking().OrderBy(e => EF.Property<int>(e, "Id")).GetPagedAsync(page, pageSize, ct);
 
-    public virtual Task<TEntity> GetByIdAsync(int id, CancellationToken cancellationToken)
-        => _entities.SingleOrDefaultAsync(entity => EF.Property<int>(entity, "Id") == id, cancellationToken);
+    public void Add(TEntity entity) => Entities.Add(entity);
 
-    public virtual Task<TResult> GetByIdAsync<TResult>(
-        int id, Expression<Func<TEntity, TResult>> selector, CancellationToken cancellationToken)
-        => _entities.AsNoTracking()
-            .Where(entity => EF.Property<int>(entity, "Id") == id)
-            .Select(selector)
-            .FirstOrDefaultAsync(cancellationToken);
-
-    public virtual Task<PagedResult<TResult>> ListAsync<TResult>(
-        int page, int pageSize, Expression<Func<TEntity, TResult>> selector, CancellationToken cancellationToken)
-        => _entities.AsNoTracking()
-            .OrderBy(entity => EF.Property<int>(entity, "Id"))
-            .Select(selector)
-            .GetPagedAsync(page, pageSize, cancellationToken);
-
-    public Task<TEntity> FirstOrDefaultAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken)
-        => _entities.FirstOrDefaultAsync(predicate, cancellationToken);
-
-    public void Add(TEntity entity) => _entities.Add(entity);
-
-    public Task<int> DeleteAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken)
-        => _entities.Where(predicate).ExecuteDeleteAsync(cancellationToken);
+    public Task<int> DeleteAsync(int id, CancellationToken ct)
+        => Entities.Where(e => EF.Property<int>(e, "Id") == id).ExecuteDeleteAsync(ct);
 }

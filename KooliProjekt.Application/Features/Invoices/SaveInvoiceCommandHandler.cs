@@ -23,7 +23,7 @@ namespace KooliProjekt.Application.Features.Invoices
         public async Task<OperationResult> Handle(SaveInvoiceCommand request, CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            if (!await _unitOfWork.Users.AnyAsync(item => item.Id == request.UserId, cancellationToken))
+            if (!await _unitOfWork.Users.ExistsAsync(request.UserId, cancellationToken))
             {
                 return result.AddPropertyError("UserId", "Cannot find related record with ID " + request.UserId);
             }

@@ -20,12 +20,13 @@ namespace KooliProjekt.Application.Features.CarManufacturers
         public async Task<OperationResult<CarManufacturerDto>> Handle(GetCarManufacturerQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<CarManufacturerDto>();
-            response.Value = await _repository.GetByIdAsync(request.Id, item => new CarManufacturerDto
+            var item = await _repository.GetByIdAsync(request.Id, cancellationToken);
+            response.Value = item == null ? null : new CarManufacturerDto
                 {
                     Id = item.Id,
                     Name = item.Name,
                     Models = item.CarModels.OrderBy(model => model.Id).Select(model => new CarModelListItemDto { Id = model.Id, Name = model.Name, ManufacturerName = model.CarManufacturer.Name, KmRate = model.KmRate, HourlyRate = model.HourlyRate }).ToList()
-                }, cancellationToken);
+                };
 
             return response;
         }

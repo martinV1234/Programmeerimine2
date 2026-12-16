@@ -8,7 +8,7 @@ namespace KooliProjekt.Application.Features.Users
  {
   public GetUserQueryValidator(IUnitOfWork unitOfWork)
   {
-   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.Users.AnyAsync(e => e.Id == id, ct)).WithMessage("Record does not exist.");
+   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.Users.ExistsAsync(id, ct)).WithMessage("Record does not exist.");
   }
  }
 }

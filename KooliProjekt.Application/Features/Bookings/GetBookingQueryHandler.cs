@@ -19,7 +19,8 @@ namespace KooliProjekt.Application.Features.Bookings
         public async Task<OperationResult<BookingDto>> Handle(GetBookingQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<BookingDto>();
-            response.Value = await _repository.GetByIdAsync(request.Id, item => new BookingDto
+            var item = await _repository.GetByIdAsync(request.Id, cancellationToken);
+            response.Value = item == null ? null : new BookingDto
                 {
                     Id = item.Id,
                     Started = item.Started,
@@ -34,7 +35,7 @@ namespace KooliProjekt.Application.Features.Bookings
                     FinishKm = item.FinishKm,
                     KmRate = item.KmRate,
                     HourlyRate = item.HourlyRate
-                }, cancellationToken);
+                };
 
             return response;
         }

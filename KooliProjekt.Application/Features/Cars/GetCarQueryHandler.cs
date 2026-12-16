@@ -19,7 +19,8 @@ namespace KooliProjekt.Application.Features.Cars
         public async Task<OperationResult<CarDto>> Handle(GetCarQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<CarDto>();
-            response.Value = await _repository.GetByIdAsync(request.Id, item => new CarDto
+            var item = await _repository.GetByIdAsync(request.Id, cancellationToken);
+            response.Value = item == null ? null : new CarDto
                 {
                     Id = item.Id,
                     RegistrationNo = item.RegistrationNo,
@@ -28,7 +29,7 @@ namespace KooliProjekt.Application.Features.Cars
                     CarModelId = item.CarModelId,
                     KmRate = item.CarModel.KmRate,
                     HourlyRate = item.CarModel.HourlyRate
-                }, cancellationToken);
+                };
 
             return response;
         }

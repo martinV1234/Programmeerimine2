@@ -23,7 +23,7 @@ namespace KooliProjekt.Application.Features.InvoiceLines
         public async Task<OperationResult> Handle(SaveInvoiceLineCommand request, CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            if (!await _unitOfWork.Bookings.AnyAsync(item => item.Id == request.BookingId, cancellationToken))
+            if (!await _unitOfWork.Bookings.ExistsAsync(request.BookingId, cancellationToken))
             {
                 return result.AddPropertyError("BookingId", "Cannot find related record with ID " + request.BookingId);
             }

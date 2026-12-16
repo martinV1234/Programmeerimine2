@@ -20,7 +20,7 @@ namespace KooliProjekt.Application.Features.Bookings
         public async Task<OperationResult> Handle(DeleteBookingCommand request, CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            await _repository.DeleteAsync(item => item.Id == request.Id, cancellationToken);
+            await _repository.DeleteAsync(request.Id, cancellationToken);
             return result;
         }
     }

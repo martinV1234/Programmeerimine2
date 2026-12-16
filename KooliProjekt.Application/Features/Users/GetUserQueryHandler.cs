@@ -19,13 +19,14 @@ namespace KooliProjekt.Application.Features.Users
         public async Task<OperationResult<UserDto>> Handle(GetUserQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<UserDto>();
-            response.Value = await _repository.GetByIdAsync(request.Id, item => new UserDto
+            var item = await _repository.GetByIdAsync(request.Id, cancellationToken);
+            response.Value = item == null ? null : new UserDto
                 {
                     Id = item.Id,
                     Name = item.Name,
                     Email = item.Email,
                     Phone = item.Phone
-                }, cancellationToken);
+                };
 
             return response;
         }

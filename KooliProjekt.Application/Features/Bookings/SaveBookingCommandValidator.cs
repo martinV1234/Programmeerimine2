@@ -8,15 +8,15 @@ namespace KooliProjekt.Application.Features.Bookings
  {
   public SaveBookingCommandValidator(IUnitOfWork unitOfWork)
   {
-   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThanOrEqualTo(0).MustAsync((id, ct) => id == 0 ? System.Threading.Tasks.Task.FromResult(true) : unitOfWork.Bookings.AnyAsync(e => e.Id == id, ct)).WithMessage("Record does not exist.");
+   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThanOrEqualTo(0).MustAsync((id, ct) => id == 0 ? System.Threading.Tasks.Task.FromResult(true) : unitOfWork.Bookings.ExistsAsync(id, ct)).WithMessage("Record does not exist.");
    RuleFor(x => x.Started).NotEmpty();
    RuleFor(x => x.Finished).NotEmpty().GreaterThan(x => x.Started);
    RuleFor(x => x.StartKm).InclusiveBetween(0m, 99999999.99m).PrecisionScale(10, 2, false);
    RuleFor(x => x.FinishKm).GreaterThanOrEqualTo(x => x.StartKm).InclusiveBetween(0m, 99999999.99m).PrecisionScale(10, 2, false);
    RuleFor(x => x.KmRate).InclusiveBetween(0.01m, 10m).PrecisionScale(10, 2, false);
    RuleFor(x => x.HourlyRate).InclusiveBetween(0.01m, 100m).PrecisionScale(10, 2, false);
-   RuleFor(x => x.CarId).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.Cars.AnyAsync(e => e.Id == id, ct)).WithMessage("Related record does not exist.");
-   RuleFor(x => x.UserId).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.Users.AnyAsync(e => e.Id == id, ct)).WithMessage("Related record does not exist.");
+   RuleFor(x => x.CarId).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.Cars.ExistsAsync(id, ct)).WithMessage("Related record does not exist.");
+   RuleFor(x => x.UserId).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.Users.ExistsAsync(id, ct)).WithMessage("Related record does not exist.");
   }
  }
 }

@@ -8,7 +8,7 @@ namespace KooliProjekt.Application.Features.InvoiceLines
  {
   public GetInvoiceLineQueryValidator(IUnitOfWork unitOfWork)
   {
-   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.InvoiceLines.AnyAsync(e => e.Id == id, ct)).WithMessage("Record does not exist.");
+   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.InvoiceLines.ExistsAsync(id, ct)).WithMessage("Record does not exist.");
   }
  }
 }

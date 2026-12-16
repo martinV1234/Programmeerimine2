@@ -59,6 +59,32 @@ try {
  var booking=new Booking{CarId=car.Id,UserId=user.Id,Started=new DateTime(2026,1,1),Finished=new DateTime(2026,1,2),StartKm=1,FinishKm=2,KmRate=1,HourlyRate=2};
  var invoice=new Invoice{UserId=user.Id,InvoiceDate=new DateTime(2026,1,1),DueDate=new DateTime(2026,1,2)};db.AddRange(booking,invoice);await db.SaveChangesAsync();
  var line=new InvoiceLine{BookingId=booking.Id,LineItem="Test",Unit="h",Price=1,Quantity=1,Total=1};db.Add(line);db.Entry(line).Property("InvoiceId").CurrentValue=invoice.Id;await db.SaveChangesAsync();
+ // Use a fresh context so tracked seed objects cannot mask missing Includes.
+ await using (var readScope = provider.CreateAsyncScope())
+ {
+     var work = readScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+     var ct = CancellationToken.None;
+     var page = await work.Bookings.ListAsync(1, 5, ct);
+     var names = page.Map(b => b.Car.CarModel.CarManufacturer.Name);
+     Check(names.Results.Single() == maker.Name && page.Results.Single().User.Name == user.Name,
+         "Booking list loads car, model, manufacturer and user");
+     Check(names.CurrentPage == 1 && names.PageSize == 5 && names.RowCount == 1 && names.PageCount == 1,
+         "DTO mapping preserves pagination");
+     var detail = await work.Invoices.GetByIdAsync(invoice.Id, ct);
+     Check(detail.InvoiceLines.Single().Booking.Car.RegistrationNo == car.RegistrationNo,
+         "Invoice detail loads the car for each line");
+     var own = await work.Invoices.GetForUserAsync(user.Id, invoice.Id, ct);
+     Check(own.InvoiceLines.Single().Id == line.Id, "Owner can read invoice lines");
+     Check(await work.Invoices.GetForUserAsync(user.Id + 1, invoice.Id, ct) == null,
+         "Another user cannot read the invoice");
+     Check(await work.Bookings.GetForUserAsync(user.Id + 1, booking.Id, ct) == null,
+         "Another user cannot read the booking");
+     Check(!(await work.Cars.ListAvailableAsync(booking.Started, booking.Finished, ct)).Any(),
+         "Overlapping booking excludes the car");
+     Check((await work.Cars.ListAvailableAsync(booking.Finished, booking.Finished.AddHours(1), ct)).Single().Id == car.Id,
+         "Car becomes available at the booking end");
+ }
+
  var examples=new Dictionary<string,Dictionary<string,object>> {
  ["User"]=new(){{"Id",0},{"Name","New User"},{"Phone","55555"},{"Email","new@example.com"},{"Password","pass"}},
  ["CarManufacturer"]=new(){{"Id",0},{"Name","New"}},

@@ -20,13 +20,14 @@ namespace KooliProjekt.Application.Features.Cars
         public async Task<OperationResult<PagedResult<CarListItemDto>>> Handle(ListCarsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<CarListItemDto>>();
-            response.Value = await _repository.ListAsync(request.Page, request.PageSize, item => new CarListItemDto
+            var page = await _repository.ListAsync(request.Page, request.PageSize, cancellationToken);
+            response.Value = page.Map(item => new CarListItemDto
                 {
                     Id = item.Id,
                     RegistrationNo = item.RegistrationNo,
                     ManufacturerName = item.CarModel.CarManufacturer.Name,
                     ModelName = item.CarModel.Name
-                }, cancellationToken);
+                });
 
             return response;
         }

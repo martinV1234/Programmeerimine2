@@ -20,7 +20,8 @@ namespace KooliProjekt.Application.Features.Invoices
         public async Task<OperationResult<InvoiceDto>> Handle(GetInvoiceQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<InvoiceDto>();
-            response.Value = await _repository.GetByIdAsync(request.Id, item => new InvoiceDto
+            var item = await _repository.GetByIdAsync(request.Id, cancellationToken);
+            response.Value = item == null ? null : new InvoiceDto
                 {
                     Id = item.Id,
                     InvoiceDate = item.InvoiceDate,
@@ -31,7 +32,7 @@ namespace KooliProjekt.Application.Features.Invoices
                     UserEmail = item.User.Email,
                     Total = item.InvoiceLines.Sum(line => (decimal?)line.Total) ?? 0m,
                     Lines = item.InvoiceLines.OrderBy(line => line.Id).Select(line => new InvoiceLineListItemDto { Id = line.Id, LineItem = line.LineItem, Price = line.Price, Unit = line.Unit, Quantity = line.Quantity, Total = line.Total, BookingId = line.BookingId, RegistrationNo = line.Booking.Car.RegistrationNo }).ToList()
-                }, cancellationToken);
+                };
 
             return response;
         }

@@ -8,10 +8,10 @@ namespace KooliProjekt.Application.Features.Invoices
  {
   public SaveInvoiceCommandValidator(IUnitOfWork unitOfWork)
   {
-   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThanOrEqualTo(0).MustAsync((id, ct) => id == 0 ? System.Threading.Tasks.Task.FromResult(true) : unitOfWork.Invoices.AnyAsync(e => e.Id == id, ct)).WithMessage("Record does not exist.");
+   RuleFor(x => x.Id).Cascade(CascadeMode.Stop).GreaterThanOrEqualTo(0).MustAsync((id, ct) => id == 0 ? System.Threading.Tasks.Task.FromResult(true) : unitOfWork.Invoices.ExistsAsync(id, ct)).WithMessage("Record does not exist.");
    RuleFor(x => x.InvoiceDate).NotEmpty();
    RuleFor(x => x.DueDate).NotEmpty().GreaterThanOrEqualTo(x => x.InvoiceDate);
-   RuleFor(x => x.UserId).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.Users.AnyAsync(e => e.Id == id, ct)).WithMessage("Related record does not exist.");
+   RuleFor(x => x.UserId).Cascade(CascadeMode.Stop).GreaterThan(0).MustAsync((id, ct) => unitOfWork.Users.ExistsAsync(id, ct)).WithMessage("Related record does not exist.");
   }
  }
 }
