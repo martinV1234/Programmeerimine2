@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using System.Threading;
+using System.Threading.Tasks;
 using KooliProjekt.Application.Infrastructure.Paging;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,35 +11,28 @@ namespace KooliProjekt.Application.Data
 {
     public static class PagingExtensions
     {
-        public static async Task<PagedResult<T>> GetPagedAsync<T>(this IQueryable<T> query, int page, int pageSize,
-            CancellationToken cancellationToken = default)
+        public static async Task<PagedResult<T>> GetPagedAsync<T>(
+            this IQueryable<T> query,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken = default
+        )
         {
-            page = Math.Max(page, 1);
-            if (pageSize <= 0)
-            {
-                pageSize = 10;
-            }
-            pageSize = Math.Min(pageSize, 100);
+            var result = PagedResult<T>.Empty(pageSize, page);
+            result.RowCount = await query.CountAsync(cancellationToken);
 
-            var result = new PagedResult<T>
-            {
-                CurrentPage = page,
-                PageSize = pageSize,
-                RowCount = await query.CountAsync(cancellationToken)
-            };
-
-            var pageCount = (double)result.RowCount / pageSize;
+            var pageCount = (double)result.RowCount / result.PageSize;
             result.PageCount = (int)Math.Ceiling(pageCount);
 
             // Use long arithmetic so an extreme page number cannot overflow Skip.
-            var skip = (long)(page - 1) * pageSize;
+            var skip = (long)(result.CurrentPage - 1) * result.PageSize;
             if (skip >= result.RowCount)
             {
                 return result;
             }
             result.Results = await query
                 .Skip((int)skip)
-                .Take(pageSize)
+                .Take(result.PageSize)
                 .ToListAsync(cancellationToken);
 
             return result;
